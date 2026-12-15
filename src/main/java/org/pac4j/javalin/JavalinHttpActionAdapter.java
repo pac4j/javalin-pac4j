@@ -29,16 +29,25 @@ public class JavalinHttpActionAdapter implements HttpActionAdapter {
         JavalinWebContext context = (JavalinWebContext) webContext;
 
         final int code = action.getCode();
+        if (code >= 400) {
+            final String authenticateHeader = context.getSavedAuthenticateHeader();
+            if (authenticateHeader != null && !authenticateHeader.isBlank()) {
+                context.getContext().header(HttpConstants.AUTHENTICATE_HEADER, authenticateHeader);
+            }
+        }
+
+        final String content = action instanceof WithContentAction ? ((WithContentAction) action).getContent() : null;
+        final boolean hasContent = content != null && !content.isEmpty();
+
         if (code == HttpConstants.UNAUTHORIZED) {
-            throw new UnauthorizedResponse();
+            throw hasContent ? new UnauthorizedResponse(content) : new UnauthorizedResponse();
         } else if (code == HttpConstants.FORBIDDEN) {
-            throw new ForbiddenResponse();
+            throw hasContent ? new ForbiddenResponse(content) : new ForbiddenResponse();
         } else if (code == HttpConstants.BAD_REQUEST) {
-            throw new BadRequestResponse();
+            throw hasContent ? new BadRequestResponse(content) : new BadRequestResponse();
         } else if (action instanceof WithContentAction){
             context.getContext().status(code);
-            String responseData = ((WithContentAction) action).getContent();
-            context.getContext().result(responseData);
+            context.getContext().result(content);
             return null;
         } else if (action instanceof WithLocationAction) {
             String location = ((WithLocationAction) action).getLocation();
